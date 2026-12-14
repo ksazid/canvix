@@ -97,8 +97,25 @@ WORKDIR /app
 # only) cannot run — observed on aarch64 (issue #99), where the
 # correct target is linux-arm64-openssl-3.0.x. From the slim
 # image's own bookworm apt — no extra repos.
+# fontconfig + DejaVu: PNG export rasterises SVG via sharp/librsvg using
+# SYSTEM fonts only (see src/lib/mcp/tools.ts export_design). The slim
+# image ships no fonts at all, so every text element exported as tofu
+# boxes in production. DejaVu Sans (free licence, /usr/share/doc/
+# fonts-dejavu-core/copyright in-image) is aliased to the editor's
+# default families so Poppins/Inter/Montserrat text renders readably
+# server-side instead of boxes.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends dumb-init curl ca-certificates openssl \
+ && apt-get install -y --no-install-recommends dumb-init curl ca-certificates openssl fontconfig fonts-dejavu-core \
+ && printf '%s\n' \
+      '<?xml version="1.0"?>' \
+      '<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">' \
+      '<fontconfig>' \
+      '  <alias><family>Poppins</family><prefer><family>DejaVu Sans</family></prefer></alias>' \
+      '  <alias><family>Inter</family><prefer><family>DejaVu Sans</family></prefer></alias>' \
+      '  <alias><family>Montserrat</family><prefer><family>DejaVu Sans</family></prefer></alias>' \
+      '  <alias><family>sans-serif</family><prefer><family>DejaVu Sans</family></prefer></alias>' \
+      '</fontconfig>' > /etc/fonts/conf.d/99-canvix-export-fonts.conf \
+ && fc-cache -f \
  && rm -rf /var/lib/apt/lists/*
 
 # Non-root. The app persists everything to Postgres (media included:
